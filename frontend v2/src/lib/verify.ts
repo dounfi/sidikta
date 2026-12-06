@@ -35,12 +35,17 @@ export interface VerifyResult {
   warnings?: string[];
 }
 
-const API_BASE: string = (
-  (import.meta.env["VITE_API_BASE"] as string | undefined) ?? "http://127.0.0.1:8000"
+export const API_BASE: string = (
+  (import.meta.env["VITE_API_BASE"] as string | undefined)?.trim() || "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
 
 export const VERIFY_URL = `${API_BASE}/api/verify`;
 export const MODEL_INFO_URL = `${API_BASE}/api/model-info`;
+export const sampleImageUrl = (filename: string) => `${API_BASE}/api/sample-image/${filename}`;
+export const BACKEND_UNREACHABLE_MSG =
+  API_BASE.includes("127.0.0.1") || API_BASE.includes("localhost")
+    ? "Tidak dapat terhubung ke server. Pastikan backend berjalan di port 8000."
+    : "Tidak dapat terhubung ke server backend. Pastikan layanan API sedang aktif.";
 export const MAX_REFERENCES = 5;
 
 type Json = Record<string, unknown>;

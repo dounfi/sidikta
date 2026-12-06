@@ -9,7 +9,14 @@ import { ResultCard, type CheckState } from "@/components/periksa/ResultCard";
 import { ExplanationPanel } from "@/components/periksa/ExplanationPanel";
 import { ModelInfo } from "@/components/periksa/ModelInfo";
 import { ScanFrame, VerificationScanOverlay } from "@/components/periksa/SignatureScanStage";
-import { parseVerifyResponse, parseModelInfo, type VerifyResult } from "@/lib/verify";
+import {
+  BACKEND_UNREACHABLE_MSG,
+  parseVerifyResponse,
+  parseModelInfo,
+  VERIFY_URL,
+  sampleImageUrl,
+  type VerifyResult,
+} from "@/lib/verify";
 import { BRAND } from "@/lib/brand";
 
 export const Route = createFileRoute("/periksa")({
@@ -151,7 +158,7 @@ const SAMPLE_PAIRS: SamplePair[] = [
    HELPER: fetch image from backend sample endpoint as data-url
    ============================================================ */
 async function fetchSampleImage(filename: string): Promise<string> {
-  const res = await fetch(`http://127.0.0.1:8000/api/sample-image/${filename}`);
+  const res = await fetch(sampleImageUrl(filename));
   if (!res.ok) throw new Error("Gagal mengambil gambar contoh.");
   const blob = await res.blob();
   return new Promise((resolve, reject) => {
@@ -331,12 +338,12 @@ function PeriksaPage() {
         run_shake_test: true,
       };
       if (refImages.length === 1) {
-        body.ref_image = refImages[0];
+        body["ref_image"] = refImages[0];
       } else {
-        body.ref_images = refImages;
+        body["ref_images"] = refImages;
       }
 
-      const res = await fetch("http://127.0.0.1:8000/api/verify", {
+      const res = await fetch(VERIFY_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -347,7 +354,9 @@ function PeriksaPage() {
         try {
           const errData = await res.json();
           if (errData?.detail) serverMsg = errData.detail;
-        } catch {}
+        } catch {
+          /* abaikan respons non-JSON */
+        }
         throw new Error(serverMsg);
       }
 
@@ -358,9 +367,15 @@ function PeriksaPage() {
         hasilRef.current?.scrollIntoView({ behavior: "smooth" });
       }, 100);
     } catch (err: unknown) {
-      const msg = (err instanceof Error) ? err.message : String(err);
-      if (msg.includes("fetch") || msg.includes("network") || msg.includes("connect")) {
-        setErrorMsg("Tidak dapat terhubung ke server. Pastikan backend berjalan di port 8000.");
+      const msg = err instanceof Error ? err.message : String(err);
+      const lower = msg.toLowerCase();
+      if (
+        lower.includes("fetch") ||
+        lower.includes("network") ||
+        lower.includes("connect") ||
+        lower.includes("load failed")
+      ) {
+        setErrorMsg(BACKEND_UNREACHABLE_MSG);
       } else {
         setErrorMsg(msg);
       }
@@ -380,8 +395,8 @@ function PeriksaPage() {
     setShowSampleGT(false);
     setActiveSampleId(pair.id);
     setScanSampleUrls({
-      refUrl: `http://127.0.0.1:8000/api/sample-image/${pair.ref_file}`,
-      qryUrl: `http://127.0.0.1:8000/api/sample-image/${pair.qry_file}`,
+      refUrl: sampleImageUrl(pair.ref_file),
+      qryUrl: sampleImageUrl(pair.qry_file),
     });
 
     try {
@@ -391,7 +406,7 @@ function PeriksaPage() {
       ]);
 
       // Run verify
-      const res = await fetch("http://127.0.0.1:8000/api/verify", {
+      const res = await fetch(VERIFY_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -406,9 +421,15 @@ function PeriksaPage() {
       setSampleResult(data);
       setShowSampleGT(false);
     } catch (err: unknown) {
-      const msg = (err instanceof Error) ? err.message : String(err);
-      if (msg.includes("fetch") || msg.includes("network")) {
-        setSampleError("Tidak dapat terhubung ke server. Pastikan backend berjalan di port 8000.");
+      const msg = err instanceof Error ? err.message : String(err);
+      const lower = msg.toLowerCase();
+      if (
+        lower.includes("fetch") ||
+        lower.includes("network") ||
+        lower.includes("connect") ||
+        lower.includes("load failed")
+      ) {
+        setSampleError(BACKEND_UNREACHABLE_MSG);
       } else {
         setSampleError(msg);
       }

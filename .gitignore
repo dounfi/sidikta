@@ -21,6 +21,8 @@ build/
 **/.output/
 .nitro/
 **/.nitro/
+.vercel/
+**/.vercel/
 .wrangler/
 **/.wrangler/
 .tanstack/

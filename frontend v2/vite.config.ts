@@ -31,7 +31,7 @@ export default defineConfig({
     tailwindcss(),
     tsconfigPaths(),
     nitro({
-      defaultPreset: "cloudflare-module",
+      ...(process.env["VERCEL"] ? { preset: "vercel" } : { defaultPreset: "cloudflare-module" }),
     }),
   ],
 });

@@ -155,10 +155,25 @@ app = FastAPI(
     version="2.0.0",
 )
 
-# CORS – hanya izinkan origin frontend yang sah (bukan wildcard)
+# CORS – izinkan origin lokal, CORS_ORIGINS (dipisah koma), atau domain *.vercel.app
+_default_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+]
+_extra_origins = [
+    o.strip().rstrip("/")
+    for o in os.environ.get("CORS_ORIGINS", "").split(",")
+    if o.strip()
+]
+_cors_origin_regex = os.environ.get(
+    "CORS_ORIGIN_REGEX", r"^https://([a-zA-Z0-9-]+\.)+vercel\.app$"
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=[*_default_origins, *_extra_origins],
+    allow_origin_regex=_cors_origin_regex or None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -934,5 +949,7 @@ def verify_signature_json(req: VerifyRequest):
 
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
-    logger.info(f"[INFO] Menjalankan server SignaCheck di http://127.0.0.1:{os.environ.get('SIGNACHECK_PORT', '8000')} ...")
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("SIGNACHECK_PORT", "8000")))
+    port = int(os.environ.get("PORT", os.environ.get("SIGNACHECK_PORT", "8000")))
+    host = os.environ.get("SIGNACHECK_HOST", "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
+    logger.info(f"[INFO] Menjalankan server SignaCheck di http://{host}:{port} ...")
+    uvicorn.run(app, host=host, port=port)

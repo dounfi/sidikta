@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { BACKEND_UNREACHABLE_MSG, MODEL_INFO_URL } from "@/lib/verify";
 
 export interface DatasetMetrics {
   accuracy?: number;
@@ -55,7 +56,7 @@ export function useModelInfo(): UseModelInfoResult {
 
     async function fetchModelInfo() {
       try {
-        const res = await fetch("http://127.0.0.1:8000/api/model-info");
+        const res = await fetch(MODEL_INFO_URL);
         if (!res.ok) throw new Error("Respons server tidak valid.");
         const data: ModelInfo = await res.json();
         if (!cancelled) {
@@ -64,7 +65,7 @@ export function useModelInfo(): UseModelInfoResult {
         }
       } catch {
         if (!cancelled) {
-          setError("Tidak dapat terhubung ke server. Pastikan backend berjalan di port 8000.");
+          setError(BACKEND_UNREACHABLE_MSG);
         }
       } finally {
         if (!cancelled) setLoading(false);
