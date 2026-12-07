@@ -390,7 +390,9 @@ def get_sample_image(filename: str):
 COPY_DIST = 0.02          # jarak embedding sangat kecil -> kemungkinan salinan (bukan tanda tangan baru)
 SHAKE_Z_CAP = 99.0        # batas atas z-score supaya tidak meledak saat std ~ 0
 OCC_PATCH = (32, 32)      # ukuran jendela peta penjelasan (tinggi, lebar) pada citra 128x256
-OCC_STRIDE = (16, 16)
+OCC_STRIDE = (32, 32)
+OCC_MAX_WINDOWS = 24
+OCC_BATCH_SIZE = 8
 
 
 # ---------------------------------------------------------------------------
@@ -439,19 +441,25 @@ def _occlusion_map(qry_arr: np.ndarray, ref_embs: np.ndarray, base_dist: float) 
     if not kotak:
         return None
 
-    batch = np.repeat(qry_arr[None, :, :, None], len(kotak), axis=0).astype(np.float32)
-    for i, (y, x) in enumerate(kotak):
-        batch[i, y:y + ph, x:x + pw, 0] = 0.0
-    emb = _embed(batch)                                                       # (n, d)
-    d_all = np.linalg.norm(emb[:, None, :] - ref_embs[None, :, :], axis=2)                 # (n, k)
-    d_occ = d_all.min(axis=1) if CONFIG.get("skor_k") == "min" else d_all.mean(axis=1)    # (n,) sama dengan skor keputusan
-    delta = base_dist - d_occ                                                  # >0: area ini memperbesar jarak
+    if len(kotak) > OCC_MAX_WINDOWS:
+        indices = np.linspace(0, len(kotak) - 1, OCC_MAX_WINDOWS, dtype=int)
+        kotak = [kotak[i] for i in indices]
 
     heat = np.zeros((h, w), dtype=np.float32)
     cnt = np.zeros((h, w), dtype=np.float32)
-    for (y, x), dv in zip(kotak, delta):
-        heat[y:y + ph, x:x + pw] += float(dv)
-        cnt[y:y + ph, x:x + pw] += 1.0
+    for start in range(0, len(kotak), OCC_BATCH_SIZE):
+        windows = kotak[start:start + OCC_BATCH_SIZE]
+        batch = np.repeat(qry_arr[None, :, :, None], len(windows), axis=0).astype(np.float32)
+        for i, (y, x) in enumerate(windows):
+            batch[i, y:y + ph, x:x + pw, 0] = 0.0
+
+        emb = _embed(batch)
+        d_all = np.linalg.norm(emb[:, None, :] - ref_embs[None, :, :], axis=2)
+        d_occ = d_all.min(axis=1) if CONFIG.get("skor_k") == "min" else d_all.mean(axis=1)
+        delta = base_dist - d_occ
+        for (y, x), dv in zip(windows, delta):
+            heat[y:y + ph, x:x + pw] += float(dv)
+            cnt[y:y + ph, x:x + pw] += 1.0
     heat = np.where(cnt > 0, heat / np.maximum(cnt, 1.0), 0.0)
     heat = np.clip(heat, 0.0, None)
     mx = float(heat.max())
