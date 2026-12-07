@@ -1,0 +1,16 @@
+.git/
+frontend v2/
+demo_model_files__6_/
+hasil_model_v2/
+hasil_evaluasi_v2/
+hasil_laporan (2)/
+results/
+docs/
+scripts/
+contoh_ttd/
+modules_v2/
+ttd_uji_sendiri/
+*.ipynb
+*.zip
+__pycache__/
+**/__pycache__/
